@@ -123,7 +123,28 @@ app.patch("/api/books/:id", async (req, res) => {
   if (id === null) {
     return res.status(400).json({ error: "id must be a positive integer" });
   }
-  
+  const existing = await getBookById(id);
+  if (!existing) {
+    return res.status(404).json({ error: `No book with id ${id}` });
+  }
+  if (!isPlainObject(req.body)) {
+    return res.status(400).json({ error: "Request body must be a JSON object" });
+  }
+
+  const merged = { ...existing, ...pickBookFields(req.body) };
+  const { book, error } = validateBook(merged);
+  if (error) {
+    return res.status(400).json({ error });
+  }
+  if (await findDuplicate(book.title, book.author, id)) {
+    return res
+      .status(409)
+      .json({ error: `A book titled "${book.title}" by ${book.author} already exists` });
+  }
+
+  res.json(await replaceBook(id, book));
+});
+
 app.delete("/api/books/:id", async (req, res) => {
   const id = parseId(req.params.id);
   if (id === null) {
@@ -164,27 +185,6 @@ app.get("/api/stats", async (req, res) => {
 // Kept on purpose and documented in the README.
 app.get("/api/crash", async () => {
   throw new Error("Deliberate crash to test the error handler");
-});
-  const existing = await getBookById(id);
-  if (!existing) {
-    return res.status(404).json({ error: `No book with id ${id}` });
-  }
-  if (!isPlainObject(req.body)) {
-    return res.status(400).json({ error: "Request body must be a JSON object" });
-  }
-
-  const merged = { ...existing, ...pickBookFields(req.body) };
-  const { book, error } = validateBook(merged);
-  if (error) {
-    return res.status(400).json({ error });
-  }
-  if (await findDuplicate(book.title, book.author, id)) {
-    return res
-      .status(409)
-      .json({ error: `A book titled "${book.title}" by ${book.author} already exists` });
-  }
-
-  res.json(await replaceBook(id, book));
 });
 
 // 404 fallback for any request that matched no route.
