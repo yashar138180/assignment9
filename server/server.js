@@ -159,6 +159,12 @@ app.get("/api/stats", async (req, res) => {
     byGenre,
   });
 });
+
+// Deliberately throws inside an async handler to prove the error middleware works.
+// Kept on purpose and documented in the README.
+app.get("/api/crash", async () => {
+  throw new Error("Deliberate crash to test the error handler");
+});
   const existing = await getBookById(id);
   if (!existing) {
     return res.status(404).json({ error: `No book with id ${id}` });
