@@ -123,6 +123,19 @@ app.patch("/api/books/:id", async (req, res) => {
   if (id === null) {
     return res.status(400).json({ error: "id must be a positive integer" });
   }
+  
+app.delete("/api/books/:id", async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id === null) {
+    return res.status(400).json({ error: "id must be a positive integer" });
+  }
+  if (!(await deleteBook(id))) {
+    return res.status(404).json({ error: `No book with id ${id}` });
+  }
+
+  // 204 No Content: success with an empty body.
+  res.status(204).end();
+});
   const existing = await getBookById(id);
   if (!existing) {
     return res.status(404).json({ error: `No book with id ${id}` });
