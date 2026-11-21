@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { createBook, deleteBook, getBooks, getStats, replaceBook, updateBook } from "./api/books";import BookFilters from "./components/BookFilters";
+import { createBook, deleteBook, getBooks, getStats, replaceBook, updateBook } from "./api/books";
+import BookFilters from "./components/BookFilters";
 import BookForm from "./components/BookForm";
 import BookList from "./components/BookList";
 import StatsPanel from "./components/StatsPanel";
@@ -14,6 +15,8 @@ function App() {
   const [stats, setStats] = useState(null);
   const [statsError, setStatsError] = useState(null);
   const [editingBook, setEditingBook] = useState(null);
+  const [actionError, setActionError] = useState(null);
+  const [pendingId, setPendingId] = useState(null);
   // Increased after every successful change to reload the list and the stats.
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -77,9 +80,6 @@ function App() {
     }
     refresh();
   }
-  
-  const [actionError, setActionError] = useState(null);
-  const [pendingId, setPendingId] = useState(null);
 
   // PATCH / DELETE for one book. The list and stats reload only after the server confirms.
   async function runBookAction(id, action) {
@@ -130,16 +130,10 @@ function App() {
 
         <BookFilters filters={filters} onChange={changeFilter} />
 
+        {actionError && <p className="error">{actionError}</p>}
         {loading && <p>Loading books...</p>}
         {error && <p className="error">Could not load books: {error}</p>}
         {!loading && !error && books.length === 0 && <p>No books match your filters.</p>}
-        {!loading && !error && books.length > 0 && <BookList books={books} onEdit={setEditingBook} />}      </main>
-    </div>
-  );
-}
-
-export default App;
-        {actionError && <p className="error">{actionError}</p>}
         {!loading && !error && books.length > 0 && (
           <BookList
             books={books}
@@ -150,3 +144,9 @@ export default App;
             onDelete={handleDelete}
           />
         )}
+      </main>
+    </div>
+  );
+}
+
+export default App;
