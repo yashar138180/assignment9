@@ -1,9 +1,32 @@
 import express from "express";
 import cors from "cors";
+import { getAllBooks, getBookById } from "./booksStore.js";
+import { parseId, validateQuery } from "./validate.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
+
+function compareByField(a, b, field) {
+  if (field === "title" || field === "author") {
+    return a[field].localeCompare(b[field], undefined, { sensitivity: "base" });
+  }
+  return a[field] - b[field];
+}
+
+// Returns a NEW sorted array (toSorted), the stored array is never changed.
+// Books without a rating always go last when sorting by rating.
+function sortBooks(list, field = "id", order = "asc") {
+  const direction = order === "desc" ? -1 : 1;
+  return list.toSorted((a, b) => {
+    if (field === "rating") {
+      if (a.rating === null && b.rating === null) return 0;
+      if (a.rating === null) return 1;
+      if (b.rating === null) return -1;
+    }
+    return direction * compareByField(a, b, field);
+  });
+}
 
 // CORS: only the React client's exact origin may call this API (never "*").
 app.use(cors({ origin: CLIENT_ORIGIN }));
@@ -12,6 +35,41 @@ app.use(cors({ origin: CLIENT_ORIGIN }));
 app.use(express.json());
 
 // ---------- routes go here ----------
+
+app.get("/api/books", async (req, res) => {
+  const { options, error } = validateQuery(req.query);
+  if (error) {
+    return res.status(400).json({ error });
+  }
+
+  const books = await getAllBooks();
+  const filtered = books.filter(
+    (book) =>
+      (options.genre === undefined || book.genre === options.genre) &&
+      (options.read === undefined || book.read === options.read) &&
+      (options.q === "" ||
+        book.title.toLowerCase().includes(options.q) ||
+        book.author.toLowerCase().includes(options.q)),
+  );
+  const sorted = sortBooks(filtered, options.sort, options.order);
+  const start = (options.page - 1) * options.limit;
+
+  res.json(sorted.slice(start, start + options.limit));
+});
+
+app.get("/api/books/:id", async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id === null) {
+    return res.status(400).json({ error: "id must be a positive integer" });
+  }
+
+  const book = await getBookById(id);
+  if (!book) {
+    return res.status(404).json({ error: `No book with id ${id}` });
+  }
+
+  res.json(book);
+});
 
 // 404 fallback for any request that matched no route.
 app.use((req, res) => {
