@@ -207,7 +207,12 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Something went wrong" });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, (error) => {
+  // Express 5 passes startup errors (for example a port already in use) here.
+  if (error) {
+    console.error(`Could not start the server on port ${PORT}: ${error.message}`);
+    process.exit(1);
+  }
   console.log(`Server is running at http://localhost:${PORT}`);
   console.log(`Accepting requests from ${CLIENT_ORIGIN}`);
 });
