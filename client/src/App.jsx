@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { createBook, getBooks, getStats, replaceBook } from "./api/books";
-import BookFilters from "./components/BookFilters";
+import { createBook, deleteBook, getBooks, getStats, replaceBook, updateBook } from "./api/books";import BookFilters from "./components/BookFilters";
 import BookForm from "./components/BookForm";
 import BookList from "./components/BookList";
 import StatsPanel from "./components/StatsPanel";
@@ -78,6 +77,40 @@ function App() {
     }
     refresh();
   }
+  
+  const [actionError, setActionError] = useState(null);
+  const [pendingId, setPendingId] = useState(null);
+
+  // PATCH / DELETE for one book. The list and stats reload only after the server confirms.
+  async function runBookAction(id, action) {
+    setPendingId(id);
+    setActionError(null);
+    try {
+      await action();
+      refresh();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setPendingId(null);
+    }
+  }
+
+  function handleToggleRead(book) {
+    // Marking a book as unread also removes its rating (a rating needs read: true).
+    const changes = book.read ? { read: false, rating: null } : { read: true };
+    runBookAction(book.id, () => updateBook(book.id, changes));
+  }
+
+  function handleRate(book, rating) {
+    runBookAction(book.id, () => updateBook(book.id, { rating }));
+  }
+
+  function handleDelete(book) {
+    if (!window.confirm(`Delete "${book.title}"?`)) {
+      return;
+    }
+    runBookAction(book.id, () => deleteBook(book.id));
+  }
 
   return (
     <div className="app">
@@ -100,10 +133,20 @@ function App() {
         {loading && <p>Loading books...</p>}
         {error && <p className="error">Could not load books: {error}</p>}
         {!loading && !error && books.length === 0 && <p>No books match your filters.</p>}
-        {!loading && !error && books.length > 0 && <BookList books={books} onEdit={setEditingBook} />}
-      </main>
+        {!loading && !error && books.length > 0 && <BookList books={books} onEdit={setEditingBook} />}      </main>
     </div>
   );
 }
 
 export default App;
+        {actionError && <p className="error">{actionError}</p>}
+        {!loading && !error && books.length > 0 && (
+          <BookList
+            books={books}
+            pendingId={pendingId}
+            onEdit={setEditingBook}
+            onToggleRead={handleToggleRead}
+            onRate={handleRate}
+            onDelete={handleDelete}
+          />
+        )}
