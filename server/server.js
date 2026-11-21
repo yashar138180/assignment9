@@ -34,6 +34,12 @@ function sortBooks(list, field = "id", order = "asc") {
     return direction * compareByField(a, b, field);
   });
 }
+// Logs every request so it is visible in the terminal.
+app.use((req, res, next) => {
+  console.log(`${new Date().toISOString()} ${req.method} ${req.originalUrl}`);
+  next();
+});
+
 
 // CORS: only the React client's exact origin may call this API (never "*").
 app.use(cors({ origin: CLIENT_ORIGIN }));
