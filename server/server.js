@@ -136,6 +136,29 @@ app.delete("/api/books/:id", async (req, res) => {
   // 204 No Content: success with an empty body.
   res.status(204).end();
 });
+
+// Statistics are computed from the current data on every request, never stored.
+app.get("/api/stats", async (req, res) => {
+  const books = await getAllBooks();
+  const readCount = books.filter((book) => book.read).length;
+  const rated = books.filter((book) => book.rating !== null);
+  const averageRating =
+    rated.length === 0
+      ? null
+      : Math.round((rated.reduce((sum, book) => sum + book.rating, 0) / rated.length) * 10) / 10;
+  const byGenre = books.reduce(
+    (counts, book) => ({ ...counts, [book.genre]: (counts[book.genre] ?? 0) + 1 }),
+    {},
+  );
+
+  res.json({
+    total: books.length,
+    read: readCount,
+    unread: books.length - readCount,
+    averageRating,
+    byGenre,
+  });
+});
   const existing = await getBookById(id);
   if (!existing) {
     return res.status(404).json({ error: `No book with id ${id}` });
