@@ -1,6 +1,7 @@
 // All fetch calls live here. Components never build URLs or call fetch.
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
+// Same genres the server accepts (used by the filter and the form).
+export const GENRES = ["fiction", "non-fiction", "science", "history", "fantasy", "other"];
 // Shared helper: JSON body + Content-Type only when there is a body,
 // response.ok check, server { error } -> Error, and the 204 case.
 async function request(path, { method = "GET", body, signal } = {}) {
