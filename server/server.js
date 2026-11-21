@@ -1,7 +1,14 @@
 import express from "express";
 import cors from "cors";
-import { getAllBooks, getBookById } from "./booksStore.js";
-import { parseId, validateQuery } from "./validate.js";
+import {
+  createBook,
+  deleteBook,
+  findDuplicate,
+  getAllBooks,
+  getBookById,
+  replaceBook,
+} from "./booksStore.js";
+import { isPlainObject, parseId, pickBookFields, validateBook, validateQuery } from "./validate.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -69,6 +76,73 @@ app.get("/api/books/:id", async (req, res) => {
   }
 
   res.json(book);
+});
+
+app.post("/api/books", async (req, res) => {
+  const { book, error } = validateBook(req.body);
+  if (error) {
+    return res.status(400).json({ error });
+  }
+
+  if (await findDuplicate(book.title, book.author)) {
+    return res
+      .status(409)
+      .json({ error: `A book titled "${book.title}" by ${book.author} already exists` });
+  }
+
+  const created = await createBook(book);
+  res.status(201).location(`/api/books/${created.id}`).json(created);
+});
+
+// PUT replaces the whole book: the body must be a complete, valid book.
+app.put("/api/books/:id", async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id === null) {
+    return res.status(400).json({ error: "id must be a positive integer" });
+  }
+  if (!(await getBookById(id))) {
+    return res.status(404).json({ error: `No book with id ${id}` });
+  }
+
+  const { book, error } = validateBook(req.body);
+  if (error) {
+    return res.status(400).json({ error });
+  }
+  if (await findDuplicate(book.title, book.author, id)) {
+    return res
+      .status(409)
+      .json({ error: `A book titled "${book.title}" by ${book.author} already exists` });
+  }
+
+  res.json(await replaceBook(id, book));
+});
+
+// PATCH changes only the fields sent; the merged book must still be valid.
+app.patch("/api/books/:id", async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id === null) {
+    return res.status(400).json({ error: "id must be a positive integer" });
+  }
+  const existing = await getBookById(id);
+  if (!existing) {
+    return res.status(404).json({ error: `No book with id ${id}` });
+  }
+  if (!isPlainObject(req.body)) {
+    return res.status(400).json({ error: "Request body must be a JSON object" });
+  }
+
+  const merged = { ...existing, ...pickBookFields(req.body) };
+  const { book, error } = validateBook(merged);
+  if (error) {
+    return res.status(400).json({ error });
+  }
+  if (await findDuplicate(book.title, book.author, id)) {
+    return res
+      .status(409)
+      .json({ error: `A book titled "${book.title}" by ${book.author} already exists` });
+  }
+
+  res.json(await replaceBook(id, book));
 });
 
 // 404 fallback for any request that matched no route.
