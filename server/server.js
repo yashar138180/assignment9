@@ -3,40 +3,11 @@ import Book from "./models/Book.js";
 import Author from "./models/Author.js";
 import mongoose from "mongoose";
 import cors from "cors";
-import {
-  createBook,
-  deleteBook,
-  findDuplicate,
-  getAllBooks,
-  getBookById,
-  replaceBook,
-} from "./booksStore.js";
-import { isPlainObject, parseId, pickBookFields, validateBook, validateQuery } from "./validate.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
 
-function compareByField(a, b, field) {
-  if (field === "title" || field === "author") {
-    return a[field].localeCompare(b[field], undefined, { sensitivity: "base" });
-  }
-  return a[field] - b[field];
-}
-
-// Returns a NEW sorted array (toSorted), the stored array is never changed.
-// Books without a rating always go last when sorting by rating.
-function sortBooks(list, field = "id", order = "asc") {
-  const direction = order === "desc" ? -1 : 1;
-  return list.toSorted((a, b) => {
-    if (field === "rating") {
-      if (a.rating === null && b.rating === null) return 0;
-      if (a.rating === null) return 1;
-      if (b.rating === null) return -1;
-    }
-    return direction * compareByField(a, b, field);
-  });
-}
 // Logs every request so it is visible in the terminal.
 app.use((req, res, next) => {
   console.log(`${new Date().toISOString()} ${req.method} ${req.originalUrl}`);
