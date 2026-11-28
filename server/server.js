@@ -74,17 +74,18 @@ app.get("/api/books", async (req, res) => {
 });
 
 app.get("/api/books/:id", async (req, res) => {
-  const id = parseId(req.params.id);
-  if (id === null) {
-    return res.status(400).json({ error: "id must be a positive integer" });
+  const { id } = req.params;
+
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    return res.status(400).json({ error: "Invalid book id" });
   }
 
-  const book = await getBookById(id);
+  const book = await Book.findById(id).populate("author", "name");
   if (!book) {
-    return res.status(404).json({ error: `No book with id ${id}` });
+    return res.status(404).json({ error: "Book not found" });
   }
 
-  res.json(book);
+  return res.json(book);
 });
 
 app.post("/api/books", async (req, res) => {
