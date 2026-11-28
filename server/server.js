@@ -149,52 +149,6 @@ app.put("/api/books/:id", async (req, res) => {
 app.patch("/api/books/:id", async (req, res) => {
   return updateBook(req, res, false);
 });
-app.delete("/api/books/:id", async (req, res) => {
-  const id = parseId(req.params.id);
-  if (id === null) {
-    return res.status(400).json({ error: "id must be a positive integer" });
-  }
-  if (!(await deleteBook(id))) {
-    return res.status(404).json({ error: `No book with id ${id}` });
-  }
-
-  // 204 No Content: success with an empty body.
-  res.status(204).end();
-});
-
-// Statistics are computed from the current data on every request, never stored.
-app.get("/api/stats", async (req, res) => {
-  const books = await getAllBooks();
-  const readCount = books.filter((book) => book.read).length;
-  const rated = books.filter((book) => book.rating !== null);
-  const averageRating =
-    rated.length === 0
-      ? null
-      : Math.round((rated.reduce((sum, book) => sum + book.rating, 0) / rated.length) * 10) / 10;
-  const byGenre = books.reduce(
-    (counts, book) => ({ ...counts, [book.genre]: (counts[book.genre] ?? 0) + 1 }),
-    {},
-  );
-
-  res.json({
-    total: books.length,
-    read: readCount,
-    unread: books.length - readCount,
-    averageRating,
-    byGenre,
-  });
-});
-
-// Deliberately throws inside an async handler to prove the error middleware works.
-// Kept on purpose and documented in the README.
-app.get("/api/crash", async () => {
-  throw new Error("Deliberate crash to test the error handler");
-});
-app.get("/api/authors", async (req, res) => {
-  const authors = await Author.find().sort({ name: 1 });
-  return res.json(authors);
-});
-
 app.post("/api/authors", async (req, res) => {
   const { name, born } = req.body ?? {};
   const author = await Author.create({ name, born });
@@ -238,15 +192,18 @@ app.patch("/api/authors/:id", loadAuthor, async (req, res) => {
   return res.json(author);
 });
 
-app.delete("/api/authors/:id", loadAuthor, async (req, res) => {
-  const author = res.locals.author;
-  const hasBooks = await Book.exists({ author: author._id });
+app.delete("/api/books/:id", async (req, res) => {
+  const { id } = req.params;
 
-  if (hasBooks) {
-    return res.status(409).json({ error: "This author still has books" });
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    return res.status(400).json({ error: "Invalid book id" });
   }
 
-  await author.deleteOne();
+  const book = await Book.findByIdAndDelete(id);
+  if (!book) {
+    return res.status(404).json({ error: "Book not found" });
+  }
+
   return res.status(204).end();
 });
 
