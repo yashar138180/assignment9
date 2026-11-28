@@ -1,10 +1,17 @@
 import { useEffect, useState } from "react";
-import { createBook, deleteBook, getBooks, getStats, replaceBook, updateBook } from "./api/books";
+import { createAuthor, deleteAuthor, getAuthors } from "./api/authors.js";
+import {
+  createBook,
+  deleteBook,
+  getBooks,
+  getStats,
+  replaceBook,
+  updateBook,
+} from "./api/books";
 import BookFilters from "./components/BookFilters";
 import BookForm from "./components/BookForm";
 import BookList from "./components/BookList";
 import StatsPanel from "./components/StatsPanel";
-import { getAuthors } from "./api/authors.js";
 
 const INITIAL_FILTERS = { q: "", genre: "", read: "", sort: "", order: "asc" };
 
@@ -18,27 +25,31 @@ function App() {
   const [editingBook, setEditingBook] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [pendingId, setPendingId] = useState(null);
-  // Increased after every successful change to reload the list and the stats.
   const [refreshKey, setRefreshKey] = useState(0);
+
   const [authors, setAuthors] = useState([]);
-const [authorsError, setAuthorsError] = useState(null);
+  const [authorsError, setAuthorsError] = useState(null);
+  const [authorName, setAuthorName] = useState("");
+  const [authorBusy, setAuthorBusy] = useState(false);
+  const [authorActionError, setAuthorActionError] = useState(null);
 
-  // Every filter change asks the server for a new list.
   useEffect(() => {
-  const controller = new AbortController();
+    const controller = new AbortController();
 
-  getAuthors(controller.signal)
-    .then(setAuthors)
-    .catch((error) => {
-      if (error.name !== "AbortError") {
-        setAuthorsError(error.message);
-      }
-    });
+    getAuthors(controller.signal)
+      .then((data) => {
+        setAuthors(data);
+        setAuthorsError(null);
+      })
+      .catch((err) => {
+        if (err.name !== "AbortError") {
+          setAuthorsError(err.message);
+        }
+      });
 
-  return () => controller.abort();
-}, []);
-  // The cleanup aborts the previous request, so an old (slow) response
-  // can never overwrite a newer one.
+    return () => controller.abort();
+  }, [refreshKey]);
+
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -82,11 +93,9 @@ const [authorsError, setAuthorsError] = useState(null);
   }
 
   function changeFilter(name, value) {
-    // New object every time: state is never changed in place.
     setFilters((prev) => ({ ...prev, [name]: value }));
   }
 
-  // Add (POST) or edit (PUT). The screen changes only after the server confirms.
   async function handleSave(bookData) {
     if (editingBook) {
       await replaceBook(editingBook.id, bookData);
@@ -97,10 +106,10 @@ const [authorsError, setAuthorsError] = useState(null);
     refresh();
   }
 
-  // PATCH / DELETE for one book. The list and stats reload only after the server confirms.
   async function runBookAction(id, action) {
     setPendingId(id);
     setActionError(null);
+
     try {
       await action();
       refresh();
@@ -112,7 +121,6 @@ const [authorsError, setAuthorsError] = useState(null);
   }
 
   function handleToggleRead(book) {
-    // Marking a book as unread also removes its rating (a rating needs read: true).
     const changes = book.read ? { read: false, rating: null } : { read: true };
     runBookAction(book.id, () => updateBook(book.id, changes));
   }
@@ -125,7 +133,42 @@ const [authorsError, setAuthorsError] = useState(null);
     if (!window.confirm(`Delete "${book.title}"?`)) {
       return;
     }
+
     runBookAction(book.id, () => deleteBook(book.id));
+  }
+
+  async function handleAddAuthor(event) {
+    event.preventDefault();
+    setAuthorBusy(true);
+    setAuthorActionError(null);
+
+    try {
+      await createAuthor({ name: authorName });
+      setAuthorName("");
+      refresh();
+    } catch (err) {
+      setAuthorActionError(err);
+    } finally {
+      setAuthorBusy(false);
+    }
+  }
+
+  async function handleDeleteAuthor(author) {
+    if (!window.confirm(`Delete "${author.name}"?`)) {
+      return;
+    }
+
+    setAuthorBusy(true);
+    setAuthorActionError(null);
+
+    try {
+      await deleteAuthor(author.id);
+      refresh();
+    } catch (err) {
+      setAuthorActionError(err);
+    } finally {
+      setAuthorBusy(false);
+    }
   }
 
   return (
@@ -136,9 +179,57 @@ const [authorsError, setAuthorsError] = useState(null);
 
       <main>
         <StatsPanel stats={stats} error={statsError} />
-        {authorsError && (
-  <p className="error">Could not load authors: {authorsError}</p>
-)}
+
+        <section>
+          <h2>Authors</h2>
+
+          {authorsError && (
+            <p className="error">Could not load authors: {authorsError}</p>
+          )}
+
+          <form onSubmit={handleAddAuthor}>
+            <label>
+              Author name
+              <input
+                value={authorName}
+                onChange={(event) => setAuthorName(event.target.value)}
+                required
+                maxLength={100}
+              />
+            </label>
+            <button type="submit" disabled={authorBusy || !authorName.trim()}>
+              Add author
+            </button>
+          </form>
+
+          {authorActionError && (
+            <div className="error" role="alert">
+              <p>{authorActionError.message}</p>
+              {authorActionError.details?.length > 0 && (
+                <ul>
+                  {authorActionError.details.map((detail) => (
+                    <li key={detail}>{detail}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          <ul>
+            {authors.map((author) => (
+              <li key={author.id}>
+                {author.name}{" "}
+                <button
+                  type="button"
+                  disabled={authorBusy}
+                  onClick={() => handleDeleteAuthor(author)}
+                >
+                  Delete author
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <BookForm
           key={editingBook ? editingBook.id : "new"}
@@ -153,7 +244,11 @@ const [authorsError, setAuthorsError] = useState(null);
         {actionError && <p className="error">{actionError}</p>}
         {loading && <p>Loading books...</p>}
         {error && <p className="error">Could not load books: {error}</p>}
-        {!loading && !error && books.length === 0 && <p>No books match your filters.</p>}
+
+        {!loading && !error && books.length === 0 && (
+          <p>No books match your filters.</p>
+        )}
+
         {!loading && !error && books.length > 0 && (
           <BookList
             books={books}
