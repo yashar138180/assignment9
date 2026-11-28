@@ -447,7 +447,7 @@ Creating the same book twice produced a `MongoServerError` with code `11000`. Th
 
 ### 3. Update validators
 
-Without update options, the stored year was [observed year]. With `runValidators: true`, I observed [error name and year stored afterward]. The API uses find → change → `save()` so validation runs on the book document and the rating rule can inspect `read`, even when a PATCH only sends one of those fields.
+Without update options, the stored year was `2027`. With `runValidators: true`, I observed a `ValidationError`, and the stored year remained `2020`. The API uses find → change → `save()` so validation runs on the book document and the rating rule can inspect `read`, even when a PATCH only sends one of those fields.
 
 ### 4. Invalid ID and missing document
 
@@ -459,7 +459,7 @@ Tags are short strings that are usually read and edited with their book, so I st
 
 ### 6. Referential integrity and populate
 
-After bypassing the API's integrity check for a temporary author, the book endpoint returned [HTTP status and author field], while the stored author ID was [observed result]. With the query limit set to ten, Mongoose returned [book count] books and logged [query count and names]. The paginated API also runs a separate count query for `X-Total-Count`.
+After deleting the temporary author directly in MongoDB, I got HTTP `200` with `author: null`. The original author ID was still stored in the book. With a limit of ten, I got eight books and saw two queries in the Mongoose log: `books.find` and `authors.find`. The paginated API runs an additional count query for `X-Total-Count`.
 
 ### 7. Secrets and configuration
 
