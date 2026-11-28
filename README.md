@@ -433,3 +433,279 @@ outside the process, for example in a database or a file.
   `Could not start the server on port 3000: listen EADDRINUSE`.
 - I ran `npm run dev` in the root folder instead of `server/` and got `Could not read package.json`.
 - `git push` failed with "Repository not found" until I created the repository on GitHub.
+
+## Assignment 10 Testing Evidence
+
+### HTTP responses captured with `curl --include`
+
+```text
+
+--- Filtered list and X-Total-Count ---
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+X-Total-Count: 3
+Content-Type: application/json; charset=utf-8
+Content-Length: 291
+ETag: W/"123-zl8hn+G/0K1jJJFaJZpnZJUWeYU"
+Date: Sat, 28 Nov 2026 18:33:01 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+[{"title":"A Wizard of Earthsea","author":{"name":"Ursula Le Guin","id":"6b0b14a0889a4c65e247793d"},"year":1968,"genre":"fantasy","read":true,"rating":5,"tags":["magic","classic"],"createdAt":"2026-11-28T17:51:28.084Z","updatedAt":"2026-11-28T17:51:28.084Z","id":"6b0b14a0889a4c65e2477941"}]
+
+--- Stats before creation ---
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 111
+ETag: W/"6f-yDiw99voRi55WfVcA8tOZR6gQEo"
+Date: Sat, 28 Nov 2026 18:33:01 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"total":8,"read":2,"unread":6,"averageRating":4.5,"byGenre":{"fantasy":3,"fiction":1,"science":2,"history":2}}
+
+--- Create book ---
+HTTP/1.1 201 Created
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Location: /api/books/6b0b1e5deb7b931f3abd54df
+Content-Type: application/json; charset=utf-8
+Content-Length: 280
+ETag: W/"118-p2KgsSbmxjeR2PdF/Nou4pPL6K0"
+Date: Sat, 28 Nov 2026 18:33:01 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"title":"README evidence b5306581","author":{"name":"Ursula Le Guin","id":"6b0b14a0889a4c65e247793d"},"year":2020,"genre":"fantasy","read":false,"rating":null,"tags":[],"createdAt":"2026-11-28T18:33:01.465Z","updatedAt":"2026-11-28T18:33:01.465Z","id":"6b0b1e5deb7b931f3abd54df"}
+
+--- Stats after creation ---
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 111
+ETag: W/"6f-uNqehrIyjNE1s7XYBA6WnFUICtQ"
+Date: Sat, 28 Nov 2026 18:33:01 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"total":9,"read":2,"unread":7,"averageRating":4.5,"byGenre":{"fantasy":4,"fiction":1,"science":2,"history":2}}
+
+--- Book with populated author ---
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 280
+ETag: W/"118-p2KgsSbmxjeR2PdF/Nou4pPL6K0"
+Date: Sat, 28 Nov 2026 18:33:01 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"title":"README evidence b5306581","author":{"name":"Ursula Le Guin","id":"6b0b14a0889a4c65e247793d"},"year":2020,"genre":"fantasy","read":false,"rating":null,"tags":[],"createdAt":"2026-11-28T18:33:01.465Z","updatedAt":"2026-11-28T18:33:01.465Z","id":"6b0b1e5deb7b931f3abd54df"}
+
+--- Invalid body ---
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 125
+ETag: W/"7d-8gsCPzj3xt8CWRKVsb6TPmrBSHw"
+Date: Sat, 28 Nov 2026 18:33:01 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Validation failed","details":["Path `title` is required.","Path `author` is required.","Path `year` is required."]}
+
+--- Rating on an unread book ---
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 104
+ETag: W/"68-8DkDdJ5/YyKgwl9Tc6cFu6c61NQ"
+Date: Sat, 28 Nov 2026 18:33:01 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Validation failed","details":["Rating must be an integer and is only allowed for read books"]}
+
+--- Malformed book ID ---
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 27
+ETag: W/"1b-goxCJhkaRe4RNY94h7BDI5WMAnE"
+Date: Sat, 28 Nov 2026 18:33:01 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Invalid book id"}
+
+--- Valid ID with no matching book ---
+HTTP/1.1 404 Not Found
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 26
+ETag: W/"1a-9K7Ys+5Z9m3qczPTmMk82VGBL7g"
+Date: Sat, 28 Nov 2026 18:33:01 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Book not found"}
+
+--- Author ID does not exist ---
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 33
+ETag: W/"21-jqjIm7gflH5qz/cWGbdYXRXiACw"
+Date: Sat, 28 Nov 2026 18:33:02 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Author does not exist"}
+
+--- Duplicate title with different casing ---
+HTTP/1.1 409 Conflict
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 53
+ETag: W/"35-U5N6jK++59fV+OHV/tk2IbHs7BU"
+Date: Sat, 28 Nov 2026 18:33:02 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"A record with these values already exists"}
+
+--- Delete author with books ---
+HTTP/1.1 409 Conflict
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 39
+ETag: W/"27-2HbbHal22hg7G3pEwl3ikKKyG6s"
+Date: Sat, 28 Nov 2026 18:33:02 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"This author still has books"}
+
+--- Delete temporary book ---
+HTTP/1.1 204 No Content
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Date: Sat, 28 Nov 2026 18:33:02 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+
+--- Delete the same book again ---
+HTTP/1.1 404 Not Found
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 26
+ETag: W/"1a-9K7Ys+5Z9m3qczPTmMk82VGBL7g"
+Date: Sat, 28 Nov 2026 18:33:02 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Book not found"}
+```
+
+### MongoDB inspection with `mongosh`
+
+`db.books.findOne()` shows that a book stores its author as an ObjectId. `db.authors.findOne()` shows the referenced author document. `db.books.getIndexes()` shows the unique compound index on `title` and `author`. Its collation strength of 2 makes title comparison case-insensitive.
+
+```text
+{
+  _id: ObjectId('6b0b14a0889a4c65e2477941'),
+  title: 'A Wizard of Earthsea',
+  author: ObjectId('6b0b14a0889a4c65e247793d'),
+  year: 1968,
+  genre: 'fantasy',
+  read: true,
+  rating: 5,
+  tags: [
+    'magic',
+    'classic'
+  ],
+  __v: 0,
+  createdAt: ISODate('2026-11-28T17:51:28.084Z'),
+  updatedAt: ISODate('2026-11-28T17:51:28.084Z')
+}
+{
+  _id: ObjectId('6b0b14a0889a4c65e247793d'),
+  name: 'Ursula Le Guin',
+  born: 1929,
+  __v: 0,
+  createdAt: ISODate('2026-11-28T17:51:28.079Z'),
+  updatedAt: ISODate('2026-11-28T17:51:28.079Z')
+}
+[
+  {
+    v: 2,
+    key: {
+      _id: 1
+    },
+    name: '_id_'
+  },
+  {
+    v: 2,
+    key: {
+      title: 1,
+      author: 1
+    },
+    name: 'title_1_author_1',
+    unique: true,
+    collation: {
+      locale: 'en',
+      caseLevel: false,
+      caseFirst: 'off',
+      strength: 2,
+      numericOrdering: false,
+      alternate: 'non-ignorable',
+      maxVariable: 'punct',
+      normalization: false,
+      backwards: false,
+      version: '57.1'
+    }
+  }
+]
+```
