@@ -8,7 +8,7 @@ function BookList({ books, pendingId, onEdit, onToggleRead, onRate, onDelete }) 
           <li key={book.id} className="book">
             <div className="book-info">
               <strong>{book.title}</strong>
-              <span>by {book.author}</span>
+             <span>by {book.author?.name ?? "Unknown author"}</span>
               <span className="meta">
                 {book.year} · {book.genre} · {book.read ? "Read" : "Unread"} ·{" "}
                 {book.rating === null ? "No rating" : `${book.rating}/5`}

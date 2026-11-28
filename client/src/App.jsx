@@ -4,6 +4,7 @@ import BookFilters from "./components/BookFilters";
 import BookForm from "./components/BookForm";
 import BookList from "./components/BookList";
 import StatsPanel from "./components/StatsPanel";
+import { getAuthors } from "./api/authors.js";
 
 const INITIAL_FILTERS = { q: "", genre: "", read: "", sort: "", order: "asc" };
 
@@ -19,8 +20,23 @@ function App() {
   const [pendingId, setPendingId] = useState(null);
   // Increased after every successful change to reload the list and the stats.
   const [refreshKey, setRefreshKey] = useState(0);
+  const [authors, setAuthors] = useState([]);
+const [authorsError, setAuthorsError] = useState(null);
 
   // Every filter change asks the server for a new list.
+  useEffect(() => {
+  const controller = new AbortController();
+
+  getAuthors(controller.signal)
+    .then(setAuthors)
+    .catch((error) => {
+      if (error.name !== "AbortError") {
+        setAuthorsError(error.message);
+      }
+    });
+
+  return () => controller.abort();
+}, []);
   // The cleanup aborts the previous request, so an old (slow) response
   // can never overwrite a newer one.
   useEffect(() => {
@@ -120,10 +136,14 @@ function App() {
 
       <main>
         <StatsPanel stats={stats} error={statsError} />
+        {authorsError && (
+  <p className="error">Could not load authors: {authorsError}</p>
+)}
 
         <BookForm
           key={editingBook ? editingBook.id : "new"}
           book={editingBook}
+          authors={authors}
           onSave={handleSave}
           onCancel={() => setEditingBook(null)}
         />

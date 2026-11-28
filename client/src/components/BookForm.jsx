@@ -1,15 +1,23 @@
 import { useState } from "react";
 import { GENRES } from "../api/books";
 
-const EMPTY_VALUES = { title: "", author: "", year: "", genre: "fiction", read: false, rating: "" };
+const EMPTY_VALUES = {
+  title: "",
+  author: "",
+  year: "",
+  genre: "fiction",
+  read: false,
+  rating: "",
+};
 
 function toFormValues(book) {
   if (!book) {
     return EMPTY_VALUES;
   }
+
   return {
     title: book.title,
-    author: book.author,
+    author: book.author?.id ?? "",
     year: String(book.year),
     genre: book.genre,
     read: book.read,
@@ -17,8 +25,7 @@ function toFormValues(book) {
   };
 }
 
-// Used for both adding (book is null) and editing (book is the book to change).
-function BookForm({ book, onSave, onCancel }) {
+function BookForm({ book, authors, onSave, onCancel }) {
   const [values, setValues] = useState(() => toFormValues(book));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -47,7 +54,6 @@ function BookForm({ book, onSave, onCancel }) {
         setValues(EMPTY_VALUES);
       }
     } catch (err) {
-      // Shows the server's own message, e.g. a duplicate book or an invalid year.
       setError(err.message);
     } finally {
       setSaving(false);
@@ -60,17 +66,39 @@ function BookForm({ book, onSave, onCancel }) {
 
       <label>
         Title
-        <input value={values.title} onChange={(e) => change("title", e.target.value)} required />
+        <input
+          value={values.title}
+          onChange={(e) => change("title", e.target.value)}
+          required
+        />
       </label>
 
       <label>
         Author
-        <input value={values.author} onChange={(e) => change("author", e.target.value)} required />
+        <select
+          value={values.author}
+          onChange={(e) => change("author", e.target.value)}
+          required
+        >
+          <option value="" disabled>
+            Choose an author
+          </option>
+          {authors.map((author) => (
+            <option key={author.id} value={author.id}>
+              {author.name}
+            </option>
+          ))}
+        </select>
       </label>
 
       <label>
         Year
-        <input type="number" value={values.year} onChange={(e) => change("year", e.target.value)} required />
+        <input
+          type="number"
+          value={values.year}
+          onChange={(e) => change("year", e.target.value)}
+          required
+        />
       </label>
 
       <label>
@@ -85,7 +113,11 @@ function BookForm({ book, onSave, onCancel }) {
       </label>
 
       <label className="checkbox">
-        <input type="checkbox" checked={values.read} onChange={(e) => change("read", e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={values.read}
+          onChange={(e) => change("read", e.target.checked)}
+        />
         I have read it
       </label>
 
