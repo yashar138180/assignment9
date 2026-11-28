@@ -56,7 +56,7 @@ Unrated books store `null`. MongoDB sorts `null` before numbers in ascending ord
 
 ### 1. Persistence
 
-The API reported [before] books before restarting Express and [after] after restarting it. In a separate Compose project, my test record count went from 1 to 1 after `down` and `up -d`, then to 0 after `down -v` and `up -d` without reseeding. The `mongo-data` volume mounted at `/data/db` keeps MongoDB data across container recreation, and `down -v` removes that volume.
+The API reported 8 books before restarting Express and 8 after restarting it. In a separate Compose project, my test record count went from 1 to 1 after `down` and `up -d`, then to 0 after `down -v` and `up -d` without reseeding. The `mongo-data` volume mounted at `/data/db` keeps MongoDB data across container recreation, and `down -v` removes that volume.
 
 ### 2. Unique indexes
 
