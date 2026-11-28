@@ -1,6 +1,9 @@
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
-export async function request(path, { method = "GET", body, signal } = {}) {
+export async function request(
+  path,
+  { method = "GET", body, signal, includeHeaders = false } = {},
+) {
   const options = { method, signal };
 
   if (body !== undefined) {
@@ -23,5 +26,5 @@ export async function request(path, { method = "GET", body, signal } = {}) {
     throw error;
   }
 
-  return data;
+  return includeHeaders ? { data, headers: response.headers } : data;
 }

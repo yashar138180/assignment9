@@ -13,10 +13,21 @@ import BookForm from "./components/BookForm";
 import BookList from "./components/BookList";
 import StatsPanel from "./components/StatsPanel";
 
-const INITIAL_FILTERS = { q: "", genre: "", read: "", sort: "", order: "asc" };
+const INITIAL_FILTERS = {
+  q: "",
+  genre: "",
+  author: "",
+  read: "",
+  sort: "",
+  order: "asc",
+};
+
+const PAGE_SIZE = 5;
 
 function App() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [books, setBooks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -55,13 +66,27 @@ function App() {
     setLoading(true);
     setError(null);
 
-    getBooks(filters, controller.signal)
-      .then((data) => {
-        setBooks(data);
+    getBooks(
+      { ...filters, q: filters.q.trim(), page, limit: PAGE_SIZE },
+      controller.signal,
+    )
+      .then(({ books, total }) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        if (page > lastPage) {
+          setPage(lastPage);
+          return;
+        }
+
+        setBooks(books);
+        setTotal(total);
         setLoading(false);
       })
       .catch((err) => {
-        if (err.name === "AbortError") {
+        if (err.name === "AbortError" || controller.signal.aborted) {
           return;
         }
         setError(err.message);
@@ -69,7 +94,7 @@ function App() {
       });
 
     return () => controller.abort();
-  }, [filters, refreshKey]);
+  }, [filters, page, refreshKey]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -94,6 +119,7 @@ function App() {
 
   function changeFilter(name, value) {
     setFilters((prev) => ({ ...prev, [name]: value }));
+    setPage(1);
   }
 
   async function handleSave(bookData) {
@@ -163,6 +189,9 @@ function App() {
 
     try {
       await deleteAuthor(author.id);
+      if (filters.author === author.id) {
+        changeFilter("author", "");
+      }
       refresh();
     } catch (err) {
       setAuthorActionError(err);
@@ -170,6 +199,8 @@ function App() {
       setAuthorBusy(false);
     }
   }
+
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <div className="app">
@@ -239,7 +270,7 @@ function App() {
           onCancel={() => setEditingBook(null)}
         />
 
-        <BookFilters filters={filters} onChange={changeFilter} />
+        <BookFilters filters={filters} authors={authors} onChange={changeFilter} />
 
         {actionError && <p className="error">{actionError}</p>}
         {loading && <p>Loading books...</p>}
@@ -258,6 +289,26 @@ function App() {
             onRate={handleRate}
             onDelete={handleDelete}
           />
+        )}
+
+        {!loading && !error && (
+          <nav aria-label="Books pagination">
+            <button
+              type="button"
+              disabled={page === 1}
+              onClick={() => setPage(page - 1)}
+            >
+              Previous
+            </button>
+            <span> Page {page} of {pageCount} </span>
+            <button
+              type="button"
+              disabled={page >= pageCount}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+            </button>
+          </nav>
         )}
       </main>
     </div>

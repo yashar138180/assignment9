@@ -9,7 +9,7 @@ export const GENRES = [
   "other",
 ];
 
-export function getBooks(filters, signal) {
+export async function getBooks(filters, signal) {
   const params = new URLSearchParams();
 
   for (const [key, value] of Object.entries(filters)) {
@@ -19,7 +19,15 @@ export function getBooks(filters, signal) {
   }
 
   const query = params.toString();
-  return request(`/api/books${query ? `?${query}` : ""}`, { signal });
+  const { data, headers } = await request(
+    `/api/books${query ? `?${query}` : ""}`,
+    { signal, includeHeaders: true },
+  );
+
+  return {
+    books: data,
+    total: Number(headers.get("X-Total-Count")),
+  };
 }
 
 export function getStats(signal) {
