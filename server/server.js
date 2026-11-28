@@ -88,19 +88,20 @@ app.get("/api/books/:id", async (req, res) => {
 });
 
 app.post("/api/books", async (req, res) => {
-  const { book, error } = validateBook(req.body);
-  if (error) {
-    return res.status(400).json({ error });
+  const { title, author, year, genre, read, rating, tags } = req.body ?? {};
+  const book = new Book({ title, author, year, genre, read, rating, tags });
+
+  await book.validate();
+
+  const authorExists = await Author.exists({ _id: book.author });
+  if (!authorExists) {
+    return res.status(400).json({ error: "Author does not exist" });
   }
 
-  if (await findDuplicate(book.title, book.author)) {
-    return res
-      .status(409)
-      .json({ error: `A book titled "${book.title}" by ${book.author} already exists` });
-  }
+  await book.save();
+  await book.populate("author", "name");
 
-  const created = await createBook(book);
-  res.status(201).location(`/api/books/${created.id}`).json(created);
+  return res.status(201).location(`/api/books/${book.id}`).json(book);
 });
 
 // PUT replaces the whole book: the body must be a complete, valid book.
