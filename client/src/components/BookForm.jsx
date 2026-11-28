@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GENRES } from "../api/books";
+import RequestError from "./RequestError.jsx";
 
 const EMPTY_VALUES = {
   title: "",
@@ -60,7 +61,7 @@ function BookForm({ book, authors, onSave, onCancel }) {
         setValues(EMPTY_VALUES);
       }
     } catch (err) {
-      setError(err.message);
+      setError(err);
     } finally {
       setSaving(false);
     }
@@ -163,7 +164,7 @@ function BookForm({ book, authors, onSave, onCancel }) {
         )}
       </div>
 
-      {error && <p className="error">{error}</p>}
+      <RequestError error={error} />
     </form>
   );
 }

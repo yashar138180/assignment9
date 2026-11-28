@@ -11,6 +11,7 @@ import {
 import BookFilters from "./components/BookFilters";
 import BookForm from "./components/BookForm";
 import BookList from "./components/BookList";
+import RequestError from "./components/RequestError.jsx";
 import StatsPanel from "./components/StatsPanel";
 
 const INITIAL_FILTERS = {
@@ -140,7 +141,7 @@ function App() {
       await action();
       refresh();
     } catch (err) {
-      setActionError(err.message);
+      setActionError(err);
     } finally {
       setPendingId(null);
     }
@@ -233,18 +234,7 @@ function App() {
             </button>
           </form>
 
-          {authorActionError && (
-            <div className="error" role="alert">
-              <p>{authorActionError.message}</p>
-              {authorActionError.details?.length > 0 && (
-                <ul>
-                  {authorActionError.details.map((detail) => (
-                    <li key={detail}>{detail}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
+          <RequestError error={authorActionError} />
 
           <ul>
             {authors.map((author) => (
@@ -272,7 +262,7 @@ function App() {
 
         <BookFilters filters={filters} authors={authors} onChange={changeFilter} />
 
-        {actionError && <p className="error">{actionError}</p>}
+        <RequestError error={actionError} />
         {loading && <p>Loading books...</p>}
         {error && <p className="error">Could not load books: {error}</p>}
 
