@@ -1,37 +1,23 @@
-// All fetch calls live here. Components never build URLs or call fetch.
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+import { request } from "./request.js";
 
-// Same genres the server accepts (used by the filter and the form).
-export const GENRES = ["fiction", "non-fiction", "science", "history", "fantasy", "other"];
+export const GENRES = [
+  "fiction",
+  "non-fiction",
+  "science",
+  "history",
+  "fantasy",
+  "other",
+];
 
-async function request(path, { method = "GET", body, signal } = {}) {
-  const options = { method, signal };
-  if (body !== undefined) {
-    options.headers = { "Content-Type": "application/json" };
-    options.body = JSON.stringify(body);
-  }
-
-  const response = await fetch(`${API_URL}${path}`, options);
-
-  if (response.status === 204) {
-    return null;
-  }
-
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new Error(data?.error ?? `Request failed with status ${response.status}`);
-  }
-  return data;
-}
-
-// Builds the query string safely: URLSearchParams encodes every value.
 export function getBooks(filters, signal) {
   const params = new URLSearchParams();
+
   for (const [key, value] of Object.entries(filters)) {
     if (value !== "" && value !== undefined && value !== null) {
       params.set(key, value);
     }
   }
+
   const query = params.toString();
   return request(`/api/books${query ? `?${query}` : ""}`, { signal });
 }
