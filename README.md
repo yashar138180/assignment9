@@ -435,6 +435,35 @@ outside the process, for example in a database or a file.
 - `git push` failed with "Repository not found" until I created the repository on GitHub.
 
 ## Assignment 10 Testing Evidence
+## Reasoning Questions
+
+### 1. Persistence
+
+The API reported [before] books before restarting Express and [after] after restarting it. In a separate Compose project, my test record count went from 1 to 1 after `down` and `up -d`, then to 0 after `down -v` and `up -d` without reseeding. The `mongo-data` volume mounted at `/data/db` keeps MongoDB data across container recreation, and `down -v` removes that volume.
+
+### 2. Unique indexes
+
+Creating the same book twice produced a `MongoServerError` with code `11000`. The `unique` option creates a database index that enforces uniqueness when MongoDB writes the record. The API translates that error code into HTTP `409`.
+
+### 3. Update validators
+
+Without update options, the stored year was [observed year]. With `runValidators: true`, I observed [error name and year stored afterward]. The API uses find → change → `save()` so validation runs on the book document and the rating rule can inspect `read`, even when a PATCH only sends one of those fields.
+
+### 4. Invalid ID and missing document
+
+A malformed ID cannot be cast to an ObjectId, so the API rejects it before querying and returns `400`. A well-formed ID can be queried, but `findById()` returns `null` when no document matches, so the API returns `404`.
+
+### 5. Embedding and referencing
+
+Tags are short strings that are usually read and edited with their book, so I store them in the book document. An author can be shared by many books, so each book stores an author ID. If tags gained their own descriptions and had to be renamed across all books, I would consider storing them as separate documents.
+
+### 6. Referential integrity and populate
+
+After bypassing the API's integrity check for a temporary author, the book endpoint returned [HTTP status and author field], while the stored author ID was [observed result]. With the query limit set to ten, Mongoose returned [book count] books and logged [query count and names]. The paginated API also runs a separate count query for `X-Total-Count`.
+
+### 7. Secrets and configuration
+
+`server/.env.example` is committed and documents the local connection string. My `server/.env` holds the actual configuration and is ignored by Git. A classmate can copy the example and change `MONGODB_URI`, or a hosting provider can supply that variable in its environment without changing the code.
 
 ### HTTP responses captured with `curl --include`
 
