@@ -19,7 +19,7 @@ const bookSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 1000,
-      max: () => new Date().getFullYear(),
+    max: new Date().getFullYear(),
       validate: {
         validator: Number.isInteger,
         message: "Year must be an integer",
