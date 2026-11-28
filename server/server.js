@@ -209,6 +209,51 @@ app.post("/api/authors", async (req, res) => {
     .status(201)
     .json(author);
 });
+async function loadAuthor(req, res, next) {
+  const { id } = req.params;
+
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    return res.status(400).json({ error: "Invalid author id" });
+  }
+
+  const author = await Author.findById(id);
+  if (!author) {
+    return res.status(404).json({ error: "Author not found" });
+  }
+
+  res.locals.author = author;
+  return next();
+}
+
+app.get("/api/authors/:id", loadAuthor, (req, res) => {
+  return res.json(res.locals.author);
+});
+
+app.patch("/api/authors/:id", loadAuthor, async (req, res) => {
+  const author = res.locals.author;
+  const body = req.body ?? {};
+
+  for (const field of ["name", "born"]) {
+    if (Object.hasOwn(body, field)) {
+      author.set(field, body[field]);
+    }
+  }
+
+  await author.save();
+  return res.json(author);
+});
+
+app.delete("/api/authors/:id", loadAuthor, async (req, res) => {
+  const author = res.locals.author;
+  const hasBooks = await Book.exists({ author: author._id });
+
+  if (hasBooks) {
+    return res.status(409).json({ error: "This author still has books" });
+  }
+
+  await author.deleteOne();
+  return res.status(204).end();
+});
 
 // 404 fallback for any request that matched no route.
 app.use((req, res) => {
