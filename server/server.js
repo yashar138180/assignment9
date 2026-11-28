@@ -1,4 +1,5 @@
 import express from "express";
+import mongoose from "mongoose";
 import cors from "cors";
 import {
   createBook,
@@ -206,6 +207,16 @@ app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ error: "Something went wrong" });
 });
+const MONGODB_URI =
+  process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/readinglist";
+
+try {
+  await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+  console.log("Connected to MongoDB");
+} catch (error) {
+  console.error(`Could not connect to MongoDB: ${error.message}`);
+  process.exit(1);
+}
 
 app.listen(PORT, (error) => {
   // Express 5 passes startup errors (for example a port already in use) here.
