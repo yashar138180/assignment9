@@ -8,6 +8,7 @@ const EMPTY_VALUES = {
   genre: "fiction",
   read: false,
   rating: "",
+  tags: "",
 };
 
 function toFormValues(book) {
@@ -22,6 +23,7 @@ function toFormValues(book) {
     genre: book.genre,
     read: book.read,
     rating: book.rating === null ? "" : String(book.rating),
+    tags: (book.tags ?? []).join(", "),
   };
 }
 
@@ -46,6 +48,10 @@ function BookForm({ book, authors, onSave, onCancel }) {
       genre: values.genre,
       read: values.read,
       rating: values.read && values.rating !== "" ? Number(values.rating) : null,
+      tags: values.tags
+        .split(",")
+        .map((tag) => tag.trim())
+        .filter(Boolean),
     };
 
     try {
@@ -135,6 +141,15 @@ function BookForm({ book, authors, onSave, onCancel }) {
             </option>
           ))}
         </select>
+      </label>
+
+      <label>
+        Tags (comma-separated)
+        <input
+          value={values.tags}
+          onChange={(e) => change("tags", e.target.value)}
+          placeholder="magic, classic"
+        />
       </label>
 
       <div className="form-actions">

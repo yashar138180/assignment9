@@ -8,7 +8,10 @@ function BookList({ books, pendingId, onEdit, onToggleRead, onRate, onDelete }) 
           <li key={book.id} className="book">
             <div className="book-info">
               <strong>{book.title}</strong>
-             <span>by {book.author?.name ?? "Unknown author"}</span>
+              <span>by {book.author?.name ?? "Unknown author"}</span>
+              {book.tags?.length > 0 && (
+                <span className="meta">Tags: {book.tags.join(", ")}</span>
+              )}
               <span className="meta">
                 {book.year} · {book.genre} · {book.read ? "Read" : "Unread"} ·{" "}
                 {book.rating === null ? "No rating" : `${book.rating}/5`}
@@ -30,7 +33,9 @@ function BookList({ books, pendingId, onEdit, onToggleRead, onRate, onDelete }) 
                 aria-label={`Rating for ${book.title}`}
                 value={book.rating ?? ""}
                 disabled={busy || !book.read}
-                onChange={(e) => onRate(book, e.target.value === "" ? null : Number(e.target.value))}
+                onChange={(e) =>
+                  onRate(book, e.target.value === "" ? null : Number(e.target.value))
+                }
               >
                 <option value="">No rating</option>
                 {[1, 2, 3, 4, 5].map((n) => (
@@ -43,7 +48,12 @@ function BookList({ books, pendingId, onEdit, onToggleRead, onRate, onDelete }) 
               <button type="button" disabled={busy} onClick={() => onEdit(book)}>
                 Edit
               </button>
-              <button type="button" className="danger" disabled={busy} onClick={() => onDelete(book)}>
+              <button
+                type="button"
+                className="danger"
+                disabled={busy}
+                onClick={() => onDelete(book)}
+              >
                 Delete
               </button>
             </div>
