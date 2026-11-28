@@ -45,34 +45,92 @@ app.use((req, res, next) => {
 
 
 // CORS: only the React client's exact origin may call this API (never "*").
-app.use(cors({ origin: CLIENT_ORIGIN }));
-
+app.use(cors({
+  origin: CLIENT_ORIGIN,
+  exposedHeaders: ["X-Total-Count"],
+}));
 // Parses JSON request bodies into req.body. Must come before the routes.
 app.use(express.json());
 
 // ---------- routes go here ----------
 
 app.get("/api/books", async (req, res) => {
-  const { options, error } = validateQuery(req.query);
-  if (error) {
-    return res.status(400).json({ error });
+  const query = req.query;
+  const allowed = ["genre", "read", "author", "tag", "q", "sort", "order", "limit", "page"];
+
+  for (const [key, value] of Object.entries(query)) {
+    if (!allowed.includes(key) || typeof value !== "string" || !value.trim()) {
+      return res.status(400).json({ error: `Invalid query parameter: ${key}` });
+    }
   }
 
-  const books = await getAllBooks();
-  const filtered = books.filter(
-    (book) =>
-      (options.genre === undefined || book.genre === options.genre) &&
-      (options.read === undefined || book.read === options.read) &&
-      (options.q === "" ||
-        book.title.toLowerCase().includes(options.q) ||
-        book.author.toLowerCase().includes(options.q)),
-  );
-  const sorted = sortBooks(filtered, options.sort, options.order);
-  const start = (options.page - 1) * options.limit;
+  const { genre, read, author, tag, q } = query;
+  const sort = query.sort ?? "createdAt";
+  const order = query.order ?? "asc";
+  const limitText = query.limit ?? "10";
+  const pageText = query.page ?? "1";
+  const limit = Number(limitText);
+  const page = Number(pageText);
+  const skip = (page - 1) * limit;
 
-  res.json(sorted.slice(start, start + options.limit));
+  if (!["title", "year", "rating", "createdAt"].includes(sort)) {
+    return res.status(400).json({ error: "Invalid sort field" });
+  }
+  if (!["asc", "desc"].includes(order)) {
+    return res.status(400).json({ error: "Invalid sort order" });
+  }
+  if (!/^\d+$/.test(limitText) || limit < 1 || limit > 50) {
+    return res.status(400).json({ error: "Limit must be an integer from 1 to 50" });
+  }
+  if (!/^\d+$/.test(pageText) || page < 1 ||
+      !Number.isSafeInteger(page) || !Number.isSafeInteger(skip)) {
+    return res.status(400).json({ error: "Invalid page number" });
+  }
+
+  const filter = {};
+
+  if (genre !== undefined) {
+    if (!Book.schema.path("genre").enumValues.includes(genre)) {
+      return res.status(400).json({ error: "Invalid genre" });
+    }
+    filter.genre = genre;
+  }
+  if (read !== undefined) {
+    if (read !== "true" && read !== "false") {
+      return res.status(400).json({ error: "Read must be true or false" });
+    }
+    filter.read = read === "true";
+  }
+  if (author !== undefined) {
+    if (!mongoose.isObjectIdOrHexString(author)) {
+      return res.status(400).json({ error: "Invalid author id" });
+    }
+    filter.author = author;
+  }
+  if (tag !== undefined) {
+    const normalizedTag = tag.trim().toLowerCase();
+    if (normalizedTag.length > 20) {
+      return res.status(400).json({ error: "Tag must be at most 20 characters" });
+    }
+    filter.tags = normalizedTag;
+  }
+  if (q !== undefined) {
+    const escaped = q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.title = new RegExp(escaped, "i");
+  }
+
+  const direction = order === "asc" ? 1 : -1;
+  const [books, total] = await Promise.all([
+    Book.find(filter)
+      .sort({ [sort]: direction, _id: 1 })
+      .skip(skip)
+      .limit(limit)
+      .populate("author", "name"),
+    Book.countDocuments(filter),
+  ]);
+
+  return res.set("X-Total-Count", String(total)).json(books);
 });
-
 app.get("/api/books/:id", async (req, res) => {
   const { id } = req.params;
 
@@ -205,6 +263,51 @@ app.delete("/api/books/:id", async (req, res) => {
   }
 
   return res.status(204).end();
+});
+app.get("/api/authors", async (req, res) => {
+  const authors = await Author.find().sort({ name: 1 });
+  return res.json(authors);
+});
+
+app.delete("/api/authors/:id", loadAuthor, async (req, res) => {
+  const author = res.locals.author;
+  const hasBooks = await Book.exists({ author: author._id });
+
+  if (hasBooks) {
+    return res.status(409).json({ error: "This author still has books" });
+  }
+
+  await author.deleteOne();
+  return res.status(204).end();
+});
+app.get("/api/stats", async (req, res) => {
+  const books = await Book.find().select("read rating genre");
+  const byGenre = {};
+  let read = 0;
+  let ratingSum = 0;
+  let ratedCount = 0;
+
+  for (const book of books) {
+    if (book.read) read += 1;
+
+    if (Number.isInteger(book.rating)) {
+      ratingSum += book.rating;
+      ratedCount += 1;
+    }
+
+    byGenre[book.genre] = (byGenre[book.genre] ?? 0) + 1;
+  }
+
+  const averageRating =
+    ratedCount === 0 ? null : Number((ratingSum / ratedCount).toFixed(1));
+
+  return res.json({
+    total: books.length,
+    read,
+    unread: books.length - read,
+    averageRating,
+    byGenre,
+  });
 });
 
 // 404 fallback for any request that matched no route.
