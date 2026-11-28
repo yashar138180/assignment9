@@ -1,4 +1,5 @@
 import express from "express";
+import Book from "./models/Book.js";
 import Author from "./models/Author.js";
 import mongoose from "mongoose";
 import cors from "cors";
@@ -214,6 +215,7 @@ const MONGODB_URI =
 try {
   await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
   await Author.init();
+  await Book.init();
   console.log("Connected to MongoDB");
 } catch (error) {
   console.error(`Could not connect to MongoDB: ${error.message}`);
