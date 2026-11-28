@@ -357,3 +357,18 @@ Keep-Alive: timeout=5
   }
 ]
 ```
+
+## Self-Study
+
+- **Case-insensitive uniqueness.** I used a unique compound index on `title` and `author` with English collation at strength 2. In the HTTP test, posting the same title in uppercase for the same author returned `409`. [MongoDB case-insensitive indexes](https://www.mongodb.com/docs/manual/core/index-case-insensitive/)
+- **ObjectId checks.** `isValidObjectId()` accepts values Mongoose can cast. `isObjectIdOrHexString()` is stricter, so I used it for route IDs and the author filter. [Mongoose ObjectId helpers](https://mongoosejs.com/docs/api/mongoose.html#Mongoose.prototype.isObjectIdOrHexString())
+- **Query logging and populate.** I enabled Mongoose debug logging in the experiment. For the book list, I saw one `books.find` and one `authors.find`. The second query fetched the authors for the list together. [Mongoose debug option](https://mongoosejs.com/docs/api/mongoose.html#Mongoose.prototype.set())
+- **Lean queries and JSON.** `lean()` returns plain objects and skips creating Mongoose documents. I left it off the book queries that return JSON so the schema's `toJSON` transform runs and exposes `id`. [Mongoose lean queries](https://mongoosejs.com/docs/tutorials/lean.html)
+- **Statistics.** MongoDB can group documents with `$group`. For this small dataset, I chose to select just `read`, `rating`, and `genre` and calculate the totals in JavaScript. [MongoDB `$group`](https://www.mongodb.com/docs/manual/reference/operator/aggregation/group/)
+- **Compose logs.** `docker compose logs mongo` shows output from the MongoDB service. It helps diagnose MongoDB startup when the container is present. [Docker Compose logs](https://docs.docker.com/reference/cli/docker/compose/logs/)
+
+## Challenges
+
+- Docker Compose initially could not connect to the Docker Desktop engine. Once Docker Desktop reported that its engine was running, the MongoDB container started and `mongosh` returned `{ ok: 1 }`.
+- Mongoose rejected valid years when I supplied a function as the numeric `max` option. Using the numeric result of `new Date().getFullYear()` fixed validation in both schemas.
+- While moving the book routes to MongoDB, a create request returned a numeric ID from the old in-memory handler. Replacing that handler and restarting Express made the endpoint return a MongoDB ID and a populated author.
