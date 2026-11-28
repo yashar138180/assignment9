@@ -195,17 +195,56 @@ app.get("/api/stats", async (req, res) => {
 app.get("/api/crash", async () => {
   throw new Error("Deliberate crash to test the error handler");
 });
+app.get("/api/authors", async (req, res) => {
+  const authors = await Author.find().sort({ name: 1 });
+  return res.json(authors);
+});
+
+app.post("/api/authors", async (req, res) => {
+  const { name, born } = req.body ?? {};
+  const author = await Author.create({ name, born });
+
+  return res
+    .location(`/api/authors/${author.id}`)
+    .status(201)
+    .json(author);
+});
 
 // 404 fallback for any request that matched no route.
 app.use((req, res) => {
   res.status(404).json({ error: "Not found" });
 });
+function translateDatabaseError(error) {
+  if (error.name === "ValidationError") {
+    return {
+      status: 400,
+      body: {
+        error: "Validation failed",
+        details: Object.values(error.errors).map((field) => field.message),
+      },
+    };
+  }
+
+  if (error.name === "CastError") {
+    return { status: 400, body: { error: "Invalid value" } };
+  }
+
+  if (error.code === 11000) {
+    return { status: 409, body: { error: "A record with these values already exists" } };
+  }
+
+  return null;
+}
 
 // Error-handling middleware (four parameters), registered after all routes.
 app.use((err, req, res, next) => {
   if (err.type === "entity.parse.failed") {
     return res.status(400).json({ error: "Malformed JSON in request body" });
   }
+  const databaseError = translateDatabaseError(err);
+if (databaseError) {
+  return res.status(databaseError.status).json(databaseError.body);
+}
   console.error(err);
   res.status(500).json({ error: "Something went wrong" });
 });
