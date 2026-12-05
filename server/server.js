@@ -1,4 +1,6 @@
 import express from "express";
+import bcrypt from "bcrypt";
+import User from "./models/User.js";
 import Book from "./models/Book.js";
 import Author from "./models/Author.js";
 import mongoose from "mongoose";
@@ -8,22 +10,38 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
 
-// Logs every request so it is visible in the terminal.
 app.use((req, res, next) => {
   console.log(`${new Date().toISOString()} ${req.method} ${req.originalUrl}`);
   next();
 });
 
-
-// CORS: only the React client's exact origin may call this API (never "*").
 app.use(cors({
   origin: CLIENT_ORIGIN,
   exposedHeaders: ["X-Total-Count"],
 }));
-// Parses JSON request bodies into req.body. Must come before the routes.
+
 app.use(express.json());
 
-// ---------- routes go here ----------
+app.post("/api/auth/register", async (req, res) => {
+  const { email, password } = req.body ?? {};
+
+  if (typeof email !== "string" || typeof password !== "string") {
+    return res.status(400).json({ error: "Email and password must be strings" });
+  }
+
+  if ([...password].length < 8 || Buffer.byteLength(password, "utf8") > 72) {
+    return res.status(400).json({
+      error: "Password must be at least 8 characters and at most 72 bytes",
+    });
+  }
+
+  const user = new User({ email });
+  await user.validate(["email"]);
+  user.passwordHash = await bcrypt.hash(password, 12);
+  await user.save();
+
+  return res.status(201).json(user);
+});
 
 app.get("/api/books", async (req, res) => {
   const query = req.query;
@@ -102,6 +120,7 @@ app.get("/api/books", async (req, res) => {
 
   return res.set("X-Total-Count", String(total)).json(books);
 });
+
 app.get("/api/books/:id", async (req, res) => {
   const { id } = req.params;
 
@@ -178,6 +197,7 @@ app.put("/api/books/:id", async (req, res) => {
 app.patch("/api/books/:id", async (req, res) => {
   return updateBook(req, res, false);
 });
+
 app.post("/api/authors", async (req, res) => {
   const { name, born } = req.body ?? {};
   const author = await Author.create({ name, born });
@@ -187,6 +207,7 @@ app.post("/api/authors", async (req, res) => {
     .status(201)
     .json(author);
 });
+
 async function loadAuthor(req, res, next) {
   const { id } = req.params;
 
@@ -223,7 +244,6 @@ app.patch("/api/authors/:id", loadAuthor, async (req, res) => {
 
 app.delete("/api/books/:id", async (req, res) => {
   const { id } = req.params;
-
   if (!mongoose.isObjectIdOrHexString(id)) {
     return res.status(400).json({ error: "Invalid book id" });
   }
@@ -235,6 +255,7 @@ app.delete("/api/books/:id", async (req, res) => {
 
   return res.status(204).end();
 });
+
 app.get("/api/authors", async (req, res) => {
   const authors = await Author.find().sort({ name: 1 });
   return res.json(authors);
@@ -251,6 +272,7 @@ app.delete("/api/authors/:id", loadAuthor, async (req, res) => {
   await author.deleteOne();
   return res.status(204).end();
 });
+
 app.get("/api/stats", async (req, res) => {
   const books = await Book.find().select("read rating genre");
   const byGenre = {};
@@ -281,10 +303,10 @@ app.get("/api/stats", async (req, res) => {
   });
 });
 
-// 404 fallback for any request that matched no route.
 app.use((req, res) => {
   res.status(404).json({ error: "Not found" });
 });
+
 function translateDatabaseError(error) {
   if (error.name === "ValidationError") {
     return {
@@ -301,24 +323,29 @@ function translateDatabaseError(error) {
   }
 
   if (error.code === 11000) {
-    return { status: 409, body: { error: "A record with these values already exists" } };
+    return {
+      status: 409,
+      body: { error: "A record with these values already exists" },
+    };
   }
 
   return null;
 }
 
-// Error-handling middleware (four parameters), registered after all routes.
 app.use((err, req, res, next) => {
   if (err.type === "entity.parse.failed") {
     return res.status(400).json({ error: "Malformed JSON in request body" });
   }
+
   const databaseError = translateDatabaseError(err);
-if (databaseError) {
-  return res.status(databaseError.status).json(databaseError.body);
-}
+  if (databaseError) {
+    return res.status(databaseError.status).json(databaseError.body);
+  }
+
   console.error(err);
-  res.status(500).json({ error: "Something went wrong" });
+  return res.status(500).json({ error: "Something went wrong" });
 });
+
 const MONGODB_URI =
   process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/readinglist";
 
@@ -326,6 +353,7 @@ try {
   await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
   await Author.init();
   await Book.init();
+  await User.init();
   console.log("Connected to MongoDB");
 } catch (error) {
   console.error(`Could not connect to MongoDB: ${error.message}`);
@@ -333,11 +361,11 @@ try {
 }
 
 app.listen(PORT, (error) => {
-  // Express 5 passes startup errors (for example a port already in use) here.
   if (error) {
     console.error(`Could not start the server on port ${PORT}: ${error.message}`);
     process.exit(1);
   }
+
   console.log(`Server is running at http://localhost:${PORT}`);
   console.log(`Accepting requests from ${CLIENT_ORIGIN}`);
 });
