@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { createAuthor, deleteAuthor, getAuthors } from "./api/authors.js";
+
+import { createAuthor, deleteAuthor, getAuthors, updateAuthor } from "./api/authors.js";
+import { useAuth } from "./AuthContext.jsx";
 import {
   createBook,
   deleteBook,
@@ -26,6 +28,7 @@ const INITIAL_FILTERS = {
 const PAGE_SIZE = 5;
 
 function App() {
+  const { user, logout } = useAuth();
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -179,7 +182,24 @@ function App() {
       setAuthorBusy(false);
     }
   }
+async function handleEditAuthor(author) {
+  const name = window.prompt("Author name", author.name)?.trim();
+  if (!name || name === author.name) {
+    return;
+  }
 
+  setAuthorBusy(true);
+  setAuthorActionError(null);
+
+  try {
+    await updateAuthor(author.id, { name });
+    refresh();
+  } catch (err) {
+    setAuthorActionError(err);
+  } finally {
+    setAuthorBusy(false);
+  }
+}
   async function handleDeleteAuthor(author) {
     if (!window.confirm(`Delete "${author.name}"?`)) {
       return;
@@ -206,7 +226,10 @@ function App() {
   return (
     <div className="app">
       <header>
-        <h1>Reading List</h1>
+        <p>Signed in as {user.email} ({user.role})</p>
+<button type="button" onClick={() => logout()}>
+  Log out
+</button>
       </header>
 
       <main>
@@ -240,13 +263,24 @@ function App() {
             {authors.map((author) => (
               <li key={author.id}>
                 {author.name}{" "}
-                <button
-                  type="button"
-                  disabled={authorBusy}
-                  onClick={() => handleDeleteAuthor(author)}
-                >
-                  Delete author
-                </button>
+                {user?.role === "admin" && (
+  <>
+    <button
+      type="button"
+      disabled={authorBusy}
+      onClick={() => handleEditAuthor(author)}
+    >
+      Edit author
+    </button>
+    <button
+      type="button"
+      disabled={authorBusy}
+      onClick={() => handleDeleteAuthor(author)}
+    >
+      Delete author
+    </button>
+  </>
+)}
               </li>
             ))}
           </ul>
