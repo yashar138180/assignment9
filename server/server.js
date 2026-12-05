@@ -1,4 +1,5 @@
 import express from "express";
+import { requireAuth } from "./middleware/auth.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import User from "./models/User.js";
@@ -49,6 +50,11 @@ app.post("/api/auth/register", async (req, res) => {
   await user.save();
 
   return res.status(201).json(user);
+});
+app.use("/api/me", requireAuth);
+
+app.get("/api/me", (req, res) => {
+  res.json(req.user);
 });
 app.post("/api/auth/login", async (req, res) => {
   const { email, password } = req.body ?? {};
