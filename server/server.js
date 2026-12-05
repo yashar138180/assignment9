@@ -1,5 +1,5 @@
 import express from "express";
-import { requireAuth } from "./middleware/auth.js";
+import { requireAuth, requireRole } from "./middleware/auth.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import User from "./models/User.js";
@@ -68,6 +68,7 @@ app.post("/api/auth/register", async (req, res) => {
 
   return res.status(201).json(user);
 });
+app.use("/api/authors", requireAuth);
 
 app.use("/api/me", requireAuth);
 
@@ -282,8 +283,7 @@ app.get("/api/authors/:id", validateId, loadAuthor, (req, res) => {
   return res.json(res.locals.author);
 });
 
-app.patch("/api/authors/:id", validateId, loadAuthor, async (req, res) => {
-  const author = res.locals.author;
+app.patch("/api/authors/:id", requireRole("admin"), validateId, loadAuthor, async (req, res) => {  const author = res.locals.author;
   const body = req.body ?? {};
 
   for (const field of ["name", "born"]) {
@@ -312,8 +312,7 @@ app.get("/api/authors", async (req, res) => {
   return res.json(authors);
 });
 
-app.delete("/api/authors/:id", validateId, loadAuthor, async (req, res) => {
-  const author = res.locals.author;
+app.delete("/api/authors/:id", requireRole("admin"), validateId, loadAuthor, async (req, res) => {  const author = res.locals.author;
   const hasBooks = await Book.exists({ author: author._id });
 
   if (hasBooks) {
