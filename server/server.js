@@ -19,11 +19,19 @@ if (!JWT_SECRET || JWT_SECRET.length < 32) {
   console.error("JWT_SECRET must be at least 32 characters");
   process.exit(1);
 }
-app.use((req, res, next) => {
-  console.log(`${new Date().toISOString()} ${req.method} ${req.originalUrl}`);
-  next();
-});
+function requestLogger(req, res, next) {
+  const startedAt = Date.now();
 
+  res.once("finish", () => {
+    const durationMs = Date.now() - startedAt;
+    const path = req.originalUrl.split("?")[0];
+    console.log(`${req.method} ${path} ${res.statusCode} ${durationMs}ms`);
+  });
+
+  next();
+}
+
+app.use(requestLogger);
 app.use(cors({
   origin: CLIENT_ORIGIN,
   exposedHeaders: ["X-Total-Count"],
