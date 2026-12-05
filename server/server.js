@@ -19,6 +19,7 @@ if (!JWT_SECRET || JWT_SECRET.length < 32) {
   console.error("JWT_SECRET must be at least 32 characters");
   process.exit(1);
 }
+
 function requestLogger(req, res, next) {
   const startedAt = Date.now();
 
@@ -36,8 +37,16 @@ app.use(cors({
   origin: CLIENT_ORIGIN,
   exposedHeaders: ["X-Total-Count"],
 }));
-
 app.use(express.json());
+
+function validateId(req, res, next) {
+  if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+    const resource = req.path.toLowerCase().startsWith("/api/books/") ? "book" : "author";
+    return res.status(400).json({ error: `Invalid ${resource} id` });
+  }
+
+  return next();
+}
 
 app.post("/api/auth/register", async (req, res) => {
   const { email, password } = req.body ?? {};
@@ -59,11 +68,13 @@ app.post("/api/auth/register", async (req, res) => {
 
   return res.status(201).json(user);
 });
+
 app.use("/api/me", requireAuth);
 
 app.get("/api/me", (req, res) => {
   res.json(req.user);
 });
+
 app.post("/api/auth/login", async (req, res) => {
   const { email, password } = req.body ?? {};
 
@@ -96,6 +107,7 @@ app.post("/api/auth/login", async (req, res) => {
 
   return res.status(200).json({ token, user });
 });
+
 app.get("/api/books", async (req, res) => {
   const query = req.query;
   const allowed = ["genre", "read", "author", "tag", "q", "sort", "order", "limit", "page"];
@@ -174,14 +186,10 @@ app.get("/api/books", async (req, res) => {
   return res.set("X-Total-Count", String(total)).json(books);
 });
 
-app.get("/api/books/:id", async (req, res) => {
+app.get("/api/books/:id", validateId, async (req, res) => {
   const { id } = req.params;
-
-  if (!mongoose.isObjectIdOrHexString(id)) {
-    return res.status(400).json({ error: "Invalid book id" });
-  }
-
   const book = await Book.findById(id).populate("author", "name");
+
   if (!book) {
     return res.status(404).json({ error: "Book not found" });
   }
@@ -211,11 +219,8 @@ const bookFields = ["title", "author", "year", "genre", "read", "rating", "tags"
 
 async function updateBook(req, res, replace) {
   const { id } = req.params;
-  if (!mongoose.isObjectIdOrHexString(id)) {
-    return res.status(400).json({ error: "Invalid book id" });
-  }
-
   const book = await Book.findById(id);
+
   if (!book) {
     return res.status(404).json({ error: "Book not found" });
   }
@@ -243,11 +248,11 @@ async function updateBook(req, res, replace) {
   return res.json(book);
 }
 
-app.put("/api/books/:id", async (req, res) => {
+app.put("/api/books/:id", validateId, async (req, res) => {
   return updateBook(req, res, true);
 });
 
-app.patch("/api/books/:id", async (req, res) => {
+app.patch("/api/books/:id", validateId, async (req, res) => {
   return updateBook(req, res, false);
 });
 
@@ -263,12 +268,8 @@ app.post("/api/authors", async (req, res) => {
 
 async function loadAuthor(req, res, next) {
   const { id } = req.params;
-
-  if (!mongoose.isObjectIdOrHexString(id)) {
-    return res.status(400).json({ error: "Invalid author id" });
-  }
-
   const author = await Author.findById(id);
+
   if (!author) {
     return res.status(404).json({ error: "Author not found" });
   }
@@ -277,11 +278,11 @@ async function loadAuthor(req, res, next) {
   return next();
 }
 
-app.get("/api/authors/:id", loadAuthor, (req, res) => {
+app.get("/api/authors/:id", validateId, loadAuthor, (req, res) => {
   return res.json(res.locals.author);
 });
 
-app.patch("/api/authors/:id", loadAuthor, async (req, res) => {
+app.patch("/api/authors/:id", validateId, loadAuthor, async (req, res) => {
   const author = res.locals.author;
   const body = req.body ?? {};
 
@@ -295,13 +296,10 @@ app.patch("/api/authors/:id", loadAuthor, async (req, res) => {
   return res.json(author);
 });
 
-app.delete("/api/books/:id", async (req, res) => {
+app.delete("/api/books/:id", validateId, async (req, res) => {
   const { id } = req.params;
-  if (!mongoose.isObjectIdOrHexString(id)) {
-    return res.status(400).json({ error: "Invalid book id" });
-  }
-
   const book = await Book.findByIdAndDelete(id);
+
   if (!book) {
     return res.status(404).json({ error: "Book not found" });
   }
@@ -314,7 +312,7 @@ app.get("/api/authors", async (req, res) => {
   return res.json(authors);
 });
 
-app.delete("/api/authors/:id", loadAuthor, async (req, res) => {
+app.delete("/api/authors/:id", validateId, loadAuthor, async (req, res) => {
   const author = res.locals.author;
   const hasBooks = await Book.exists({ author: author._id });
 
